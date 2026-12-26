@@ -1,0 +1,17 @@
+{
+  "description": "字幕編輯器本機 Web UI（Vite + 本機 API plugin，播放清單＋字幕面板並排編輯 SRT/VTT/ASS）",
+  "devDependencies": {
+    "vite": "^8.0.1"
+  },
+  "name": "subtitle-editor-web",
+  "packageManager": "pnpm@10.34.10",
+  "private": true,
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview",
+    "test": "node --test \"server/**/*.test.mjs\""
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

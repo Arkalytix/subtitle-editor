@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>字幕編輯器</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header>
+    <div class="logo">字幕<span>編輯器</span></div>
+    <input type="text" id="folderPathInput" class="folder-path-input" spellcheck="false"
+      placeholder="貼上資料夾路徑（例如 D:\錄音\訪談），按 Enter 或「載入」"
+      title="資料夾路徑：貼上後按 Enter 或「載入」">
+    <button class="btn" id="btnLoadFolder">載入</button>
+    <span class="folder-label" id="folderLabel"></span>
+    <div class="spacer"></div>
+    <div class="focus-badge">目前焦點：<b id="focusName">播放面板</b>（Tab 切換）</div>
+  </header>
+
+  <main>
+    <section class="left">
+      <div class="player-wrap focused" id="playerWrap" title="滾輪：上加速 / 下減速">
+        <video id="media" style="display:none"></video>
+        <div class="fake-screen" id="fakeScreen">
+          <div class="big" id="fakeTitle">尚未載入檔案</div>
+          <div class="small" id="fakeHint">在上方貼上資料夾路徑按 Enter 載入（存檔會寫回原檔）；<br>
+            也可以把整個資料夾、或媒體＋同名字幕一起拖進視窗。</div>
+        </div>
+        <div class="subtitle-overlay"><span class="line" id="overlayLine" style="display:none"></span></div>
+        <div class="speed-badge" id="speedBadge">1.0x</div>
+        <div class="toast" id="toast"></div>
+        <div class="loading-indicator" id="loadingIndicator" hidden>
+          <span class="spinner"></span><span id="loadingText">處理中…</span>
+        </div>
+        <button class="btn transcode-btn" id="btnTranscode" style="display:none">用 ffmpeg 轉檔播放</button>
+      </div>
+
+      <div class="controls">
+        <button class="icon-btn" id="btnPrev" title="上一首">⏮</button>
+        <button class="play-btn" id="btnPlay" title="播放/暫停（空白鍵）">▶</button>
+        <button class="icon-btn" id="btnNext" title="下一首">⏭</button>
+        <div class="time-label"><b id="curTime">00:00</b> / <span id="durTime">00:00</span></div>
+        <div class="seekbar" id="seekbar"><div class="fill" id="seekFill"></div><div class="knob" id="seekKnob"></div></div>
+        <div class="speed-label" id="speedLabel" title="點一下回到 1.0x">1.0x</div>
+      </div>
+
+      <div class="playlist">
+        <div class="playlist-head">
+          <span class="title">播放清單</span>
+          <span class="hint" id="playlistHint">拖曳 ⠿ 可排序 · 點一下切換 · ✕ 移除 · 播完自動下一首</span>
+        </div>
+        <div class="playlist-items" id="playlistItems"></div>
+      </div>
+    </section>
+
+    <aside class="right" id="subPanel">
+      <div class="sub-head">
+        <div class="row">
+          <span class="dirty-dot" id="dirtyDot" title="有未存的修改"></span>
+          <span class="fname" id="subtitleName">（無字幕檔）</span>
+          <button class="btn" id="btnDownload" title="下載一份字幕檔（不會寫回原檔）">下載字幕</button>
+          <button class="btn primary" id="btnSave" title="直接存回媒體同路徑的字幕檔（Ctrl+S）">存檔</button>
+        </div>
+        <div class="subtitle-path" id="subtitlePath"></div>
+        <div class="meta">
+          <span>字幕格式</span>
+          <label><input type="radio" name="subtitleFormat" value="srt" checked> SRT</label>
+          <label><input type="radio" name="subtitleFormat" value="vtt"> VTT</label>
+          <label><input type="radio" name="subtitleFormat" value="ass"> ASS</label>
+        </div>
+        <div class="meta">
+          <span id="cueCount"></span>
+          <label><input type="checkbox" id="followCheck" checked> 自動捲動定位</label>
+          <label title="0 = 停用自動存檔">自動存檔
+            <input type="number" id="autosaveSec" min="0" max="3600" step="1" value="10"> 秒
+          </label>
+          <label><input type="checkbox" id="backupCheck" checked> 存檔前備份 .bak</label>
+        </div>
+        <div class="meta"><span class="spinner small" id="saveSpinner" hidden></span><span id="saveStatus">尚未存檔</span></div>
+      </div>
+      <div class="cue-list" id="cueList"></div>
+    </aside>
+  </main>
+
+  <footer>
+    <span><b>空白鍵</b> 播放/暫停</span>
+    <span><b>←</b><b>→</b> 快退/快進 5 秒（Shift 1 秒）</span>
+    <span><b>滾輪</b> 播放區上滾加速、下滾減速</span>
+    <span><b>Tab</b> 切換播放/字幕面板</span>
+    <span><b>Esc</b> 離開編輯停在區塊，再按回播放面板</span>
+    <span>字幕區塊：<b>↑↓</b> 上/下一句 · <b>Enter</b> 編輯這一句</span>
+    <span>編輯中：<b>Ctrl+空白鍵</b> 播放暫停 · <b>Ctrl+←→</b> 快退快進 · <b>Alt+↑↓</b> 上/下一句</span>
+    <span><b>Ctrl+S</b> 存檔</span>
+  </footer>
+
+  <div class="drop-hint" id="dropHint">放開以載入（可拖整個資料夾，或媒體＋同名字幕一起拖）</div>
+
+  <!-- 字幕衝突 -->
+  <div class="modal-backdrop" id="conflictModal" style="display:none">
+    <div class="modal">
+      <h3>字幕檔已被外部修改</h3>
+      <p id="conflictText">這個字幕檔在你編輯期間被其他程式改過，而你面板裡也有未存的修改。要怎麼處理？</p>
+      <div class="modal-actions vertical">
+        <button class="btn" id="conflictLoadExternal">載入外部版（捨棄我未存的修改）</button>
+        <button class="btn" id="conflictKeepMine">保留我的（下次存檔覆蓋外部版）</button>
+        <button class="btn" id="conflictLater">稍後再說（自動存檔暫停）</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
